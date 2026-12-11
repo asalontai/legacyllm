@@ -2,7 +2,9 @@ import json
 from pathlib import Path
 from datetime import date
 
-_DATA = Path(__file__).parent.parent / "modelguard" / "data"
+import pytest
+
+_DATA = Path(__file__).parent.parent / "legacyllm" / "data"
 with open(_DATA / "depricated.json", encoding="utf-8") as f:
     INDEX = json.load(f)
 
@@ -31,7 +33,19 @@ def test_replacement_is_string():
         for model, entry in models.items():
             assert isinstance(entry["replacement"], str), f"{provider}/{model} replacement is not a string"
 
+def _reject_duplicates(pairs):
+    seen = {}
+    for key, value in pairs:
+        assert key not in seen, f"Duplicate JSON key found: {key}"
+        seen[key] = value
+    return seen
+
+
 def test_no_duplicate_models():
-    for provider, models in INDEX.items():
-        keys = list(models.keys())
-        assert len(keys) == len(set(keys)), f"Duplicate model found in {provider}"
+    with open(_DATA / "depricated.json", encoding="utf-8") as f:
+        json.load(f, object_pairs_hook=_reject_duplicates)
+
+
+def test_reject_duplicates_catches_duplicate_keys():
+    with pytest.raises(AssertionError, match="Duplicate JSON key"):
+        json.loads('{"openai": {"gpt-4": {}, "gpt-4": {}}}', object_pairs_hook=_reject_duplicates)
